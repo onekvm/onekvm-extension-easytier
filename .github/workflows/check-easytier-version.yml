@@ -1,0 +1,44 @@
+name: Check EasyTier release
+
+on:
+  schedule:
+    - cron: "7 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: easytier-version-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the extension
+        uses: actions/checkout@v4
+
+      - name: Check and update the pinned source release
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-easytier-version.py --update
+
+      - name: Open a pull request for a new release
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          base: main
+          branch: automation/easytier-version
+          delete-branch: true
+          commit-message: "build(easytier): update source to ${{ steps.update.outputs.version }}"
+          title: "build(easytier): update source to ${{ steps.update.outputs.version }}"
+          body: |
+            This pull request was opened by the daily EasyTier release check.
+
+            It updates the pinned EasyTier source revision. The OneKVM extension package version remains unchanged.
+
+            Please regenerate and review the checked Rust crate metadata before merging.
