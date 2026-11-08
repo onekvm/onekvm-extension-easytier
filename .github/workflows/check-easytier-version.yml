@@ -14,17 +14,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      update: ${{ steps.release.outputs.update }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Check the upstream release through GitHub API
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest="$(gh api repos/EasyTier/EasyTier/releases/latest --jq '.tag_name' | sed 's/^v//')"
+          ref="$(gh api "repos/EasyTier/EasyTier/git/ref/tags/v${latest}" --jq '.object.sha + " " + .object.type')"
+          commit="${ref%% *}"
+          if [[ "${ref##* }" == tag ]]; then
+            commit="$(gh api "repos/EasyTier/EasyTier/git/tags/${commit}" --jq '.object.sha')"
+          fi
+          content="$(gh api "repos/${GITHUB_REPOSITORY}/contents/oe-recipes/recipes-onekvm/easytier/onekvm-extension-easytier_1.0.0.bb?ref=main" --jq '.content' | tr -d '\n' | base64 --decode)"
+          current="$(printf '%s\n' "$content" | sed -n 's/^SRCREV_easytier = "\([0-9a-f]*\)"/\1/p')"
+          test -n "$current"
+          echo "EasyTier: $current -> $commit"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+          if [[ "$current" == "$commit" ]]; then
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
   update:
+    needs: check
+    if: needs.check.outputs.update == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check out the extension
         uses: actions/checkout@v4
 
-      - name: Check and update the pinned source release
+      - name: Update the pinned source release
         id: update
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          UPSTREAM_VERSION: ${{ needs.check.outputs.version }}
         run: python3 scripts/check-easytier-version.py --update
 
       - name: Open a pull request for a new release
@@ -34,8 +67,8 @@ jobs:
           base: main
           branch: automation/easytier-version
           delete-branch: true
-          commit-message: "build(easytier): update source to ${{ steps.update.outputs.version }}"
-          title: "build(easytier): update source to ${{ steps.update.outputs.version }}"
+          commit-message: "build(easytier): update source to ${{ needs.check.outputs.version }}"
+          title: "build(easytier): update source to ${{ needs.check.outputs.version }}"
           body: |
             This pull request was opened by the daily EasyTier release check.
 
