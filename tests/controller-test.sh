@@ -33,7 +33,10 @@ status_output=$(printf '%s' '{"event":"invoke","extension_id":"easytier","enable
 printf '%s' "$status_output" | grep -q '"ready":true'
 printf '%s' "$status_output" | grep -q '"networkName":"example-net"'
 
-ONEKVM_EXTENSION_CONFIG="$test_root/config" "$binary" --health
+if ONEKVM_EXTENSION_CONFIG="$test_root/config" "$binary" --health; then
+  echo "configured service reported healthy without a client" >&2
+  exit 1
+fi
 
 mkdir -p "$test_root/bin"
 cp "$binary" "$test_root/bin/onekvm-easytier-controller"
