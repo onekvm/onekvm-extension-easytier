@@ -64,7 +64,7 @@ FILES:easytier = "\
     ${bindir}/easytier-core \
     ${bindir}/easytier-cli \
 "
-RDEPENDS:${PN} += "easytier onekvm-kernel-module-tun"
+RDEPENDS:${PN} += "easytier onekvm-kernel-module-tun onekvm-extension-dedicated-account"
 RREPLACES:easytier += "${PN}-runtime (<= 1.0.0-r0)"
 RCONFLICTS:easytier += "${PN}-runtime (<= 1.0.0-r0)"
 INSANE_SKIP:${PN} += "already-stripped"
