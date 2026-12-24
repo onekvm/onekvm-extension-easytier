@@ -21,7 +21,7 @@ SRC_URI = "\
 "
 SRCREV_FORMAT = "extension_easytier"
 SRCREV_extension = "${ONEKVM_COMPONENT_SRCREV}"
-SRCREV_easytier = "8428a89d2dabc94c97d370ec607c6ca142473626"
+SRCREV_easytier = "2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c"
 S = "${UNPACKDIR}/easytier"
 CARGO_SRC_DIR = "easytier"
 
