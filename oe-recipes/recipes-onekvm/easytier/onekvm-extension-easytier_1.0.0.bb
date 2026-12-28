@@ -12,14 +12,15 @@ PR = "r8"
 
 ONEKVM_COMPONENT_GIT_URI ??= "git://github.com/onekvm/onekvm-extension-easytier.git;protocol=https;branch=main"
 ONEKVM_COMPONENT_SRCREV ??= ""
+ONEKVM_EXTENSION_GIT_SRC = "${@'' if d.getVar('ONEKVM_EXTENSION_SOURCE') != d.expand('${UNPACKDIR}/extension') else '${ONEKVM_COMPONENT_GIT_URI};name=extension;destsuffix=extension'}"
 SRC_URI = "\
-    ${ONEKVM_COMPONENT_GIT_URI};name=extension;destsuffix=extension \
+    ${ONEKVM_EXTENSION_GIT_SRC} \
     git://github.com/EasyTier/EasyTier.git;protocol=https;nobranch=1;name=easytier;destsuffix=easytier \
     file://0001-time-0.3.29-rustc-1.80-e0282.patch;apply=no \
     file://fix-machine-id.py \
     file://trim-workspace.py \
 "
-SRCREV_FORMAT = "extension_easytier"
+SRCREV_FORMAT = "${@'easytier' if not d.getVar('ONEKVM_EXTENSION_GIT_SRC').strip() else 'extension_easytier'}"
 SRCREV_extension = "${ONEKVM_COMPONENT_SRCREV}"
 SRCREV_easytier = "8428a89d2dabc94c97d370ec607c6ca142473626"
 S = "${UNPACKDIR}/easytier"
