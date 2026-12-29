@@ -72,6 +72,8 @@ jobs:
           body: |
             This pull request was opened by the daily EasyTier release check.
 
+            The upstream release notes are https://github.com/EasyTier/EasyTier/releases/tag/v${{ needs.check.outputs.version }}.
+
             It updates the pinned EasyTier source revision. The OneKVM extension package version remains unchanged.
 
             Please regenerate and review the checked Rust crate metadata before merging.
