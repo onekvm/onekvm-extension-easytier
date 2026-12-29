@@ -76,11 +76,24 @@ do_compile:prepend() {
     export RUSTC_BOOTSTRAP=1
     rm -f ${S}/rust-toolchain.toml
     sed -i 's/rust-version = "1.95"/rust-version = "1.94"/' ${S}/Cargo.toml
-    # Rust 1.94 needs cfg_select enabled in the client and guarden.
-    export RUSTFLAGS="${RUSTFLAGS} -Zcrate-attr=feature(cfg_select)"
     python3 ${UNPACKDIR}/fix-machine-id.py ${S}/easytier/src/common/machine_id.rs
     python3 ${UNPACKDIR}/trim-workspace.py ${S}/Cargo.toml
     oe_cargo_fix_env
+    cargo fetch --target ${RUST_HOST_SYS} --manifest-path=${CARGO_MANIFEST_PATH}
+
+    # Rust 1.94 needs feature gates in both target crates and host proc macros.
+    for source in ${S}/easytier/src/lib.rs ${S}/easytier/src/easytier-core.rs \
+                  ${CARGO_HOME}/registry/src/*/guarden-0.3.0/src/lib.rs; do
+        if ! grep -q 'feature(cfg_select)' "$source"; then
+            sed -i '1i #![feature(cfg_select)]' "$source"
+        fi
+    done
+    for source in ${CARGO_HOME}/registry/src/*/optionize-macros-0.5.2/src/lib.rs; do
+        if ! grep -q 'feature(if_let_guard)' "$source"; then
+            sed -i '1i #![feature(if_let_guard)]' "$source"
+        fi
+    done
+
     time_parse="${CARGO_HOME}/bitbake/time-0.3.29/src/format_description/parse/mod.rs"
     if grep -q 'collect::<Result<Box<_>, _>>' "$time_parse" 2>/dev/null; then
         patch -p1 -d "${CARGO_HOME}/bitbake/time-0.3.29" \
