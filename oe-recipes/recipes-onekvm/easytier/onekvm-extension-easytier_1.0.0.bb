@@ -38,7 +38,7 @@ python cargo_common_do_patch_paths() {
 CARGO_DISABLE_BITBAKE_VENDORING = "1"
 export RUSTC_BOOTSTRAP = "1"
 CARGO_BUILD_FLAGS:remove = "--offline --frozen"
-CARGO_BUILD_FLAGS:append = " --ignore-rust-version --bin easytier-core --bin easytier-cli --no-default-features --features wireguard,tun,websocket,quic,zstd,faketcp"
+CARGO_BUILD_FLAGS:append = " --ignore-rust-version --bin easytier-core --bin easytier-cli --no-default-features --features cli,wireguard,tun,websocket,quic,zstd,faketcp"
 do_compile[network] = "1"
 do_configure[network] = "1"
 do_compile[dirs] = "${B}"
@@ -76,23 +76,11 @@ do_compile:prepend() {
     export RUSTC_BOOTSTRAP=1
     rm -f ${S}/rust-toolchain.toml
     sed -i 's/rust-version = "1.95"/rust-version = "1.94"/' ${S}/Cargo.toml
-    guarden_lib="${CARGO_HOME}/registry/src/index.crates.io-1949cf8c6b5b557f/guarden-0.1.2/src/lib.rs"
-    if [ -f "$guarden_lib" ] && ! grep -q 'feature(cfg_select)' "$guarden_lib"; then
-        sed -i '1i #![feature(cfg_select)]' "$guarden_lib"
-    fi
-    easytier_lib="${S}/easytier/src/lib.rs"
-    if [ -f "$easytier_lib" ] && ! grep -q 'feature(cfg_select)' "$easytier_lib"; then
-        sed -i '1i #![feature(cfg_select)]' "$easytier_lib"
-    fi
+    # Rust 1.94 needs cfg_select enabled in the client and guarden.
+    export RUSTFLAGS="${RUSTFLAGS} -Zcrate-attr=feature(cfg_select)"
     python3 ${UNPACKDIR}/fix-machine-id.py ${S}/easytier/src/common/machine_id.rs
     python3 ${UNPACKDIR}/trim-workspace.py ${S}/Cargo.toml
     oe_cargo_fix_env
-    cargo fetch --target ${RUST_HOST_SYS} --manifest-path=${CARGO_MANIFEST_PATH} || true
-    guarden_lib="${CARGO_HOME}/registry/src/index.crates.io-1949cf8c6b5b557f/guarden-0.1.2/src/lib.rs"
-    if [ -f "$guarden_lib" ] && ! grep -q 'feature(cfg_select)' "$guarden_lib"; then
-        sed -i '1i #![feature(cfg_select)]' "$guarden_lib"
-    fi
-
     time_parse="${CARGO_HOME}/bitbake/time-0.3.29/src/format_description/parse/mod.rs"
     if grep -q 'collect::<Result<Box<_>, _>>' "$time_parse" 2>/dev/null; then
         patch -p1 -d "${CARGO_HOME}/bitbake/time-0.3.29" \
