@@ -48,7 +48,8 @@ ONEKVM_EXTENSION_SOCKET="$test_root/sockets" \
 ONEKVM_EASYTIER_CORE="$test_root/bin/easytier-core" \
     "$test_root/bin/onekvm-easytier-controller" --run
 grep -Fxq -- "-c" "$test_root/data/easytier-arguments"
-grep -q 'network_name = "example-net"' "$test_root/data/easytier.toml"
-grep -q 'network_secret = "secret"' "$test_root/data/easytier.toml"
-grep -q 'uri = "tcp://public.easytier.cn:11010"' "$test_root/data/easytier.toml"
-[ "$(stat -c '%a' "$test_root/data/easytier.toml")" = 600 ]
+grep -q 'network_name = "example-net"' "$test_root/sockets/generated/easytier.toml"
+grep -q 'network_secret = "secret"' "$test_root/sockets/generated/easytier.toml"
+grep -q 'uri = "tcp://public.easytier.cn:11010"' "$test_root/sockets/generated/easytier.toml"
+[ "$(stat -c '%a' "$test_root/sockets/generated/easytier.toml")" = 600 ]
+[ ! -e "$test_root/data/easytier.toml" ]

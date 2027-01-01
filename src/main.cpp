@@ -45,7 +45,10 @@ std::string ConfigPath() {
          "/config.json";
 }
 
-std::string DataPath() {
+std::string GeneratedConfigDirectory() {
+  const auto sockets = EnvironmentPath("ONEKVM_EXTENSION_SOCKET", "");
+  if (!sockets.empty())
+    return sockets + "/generated";
   return EnvironmentPath("ONEKVM_EXTENSION_DATA",
                          "/data/onekvm/extensions/easytier");
 }
@@ -335,10 +338,31 @@ std::string EscapeTOML(std::string_view input) {
   return output;
 }
 
+bool PrepareDirectory(const std::string &path, mode_t mode, std::string &error) {
+  std::error_code filesystem_error;
+  std::filesystem::create_directories(path, filesystem_error);
+  if (filesystem_error) {
+    error = "create directory " + path + ": " + filesystem_error.message();
+    return false;
+  }
+  const int fd = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0) {
+    error = "open directory " + path + ": " + std::strerror(errno);
+    return false;
+  }
+  struct stat status {};
+  const bool ready = fstat(fd, &status) == 0 &&
+                     ((status.st_mode & 07777) == mode || fchmod(fd, mode) == 0);
+  if (!ready)
+    error = "set directory permissions " + path + ": " + std::strerror(errno);
+  close(fd);
+  return ready;
+}
+
 bool WriteSecret(const std::string &path, const std::string &data,
                  std::string &error) {
   const int fd =
-      open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+      open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
   if (fd < 0) {
     error = "open " + path + ": " + std::strerror(errno);
     return false;
@@ -542,18 +566,9 @@ int Run(std::string &error) {
     error = "EasyTier client is not configured";
     return 1;
   }
-  const std::string data = DataPath();
-  std::error_code filesystem_error;
-  std::filesystem::create_directories(data, filesystem_error);
-  if (filesystem_error) {
-    error = "create data directory: " + filesystem_error.message();
+  const std::string data = GeneratedConfigDirectory();
+  if (!PrepareDirectory(data, 0750, error))
     return 1;
-  }
-  if (chmod(data.c_str(), 0750) != 0) {
-    error = "set data directory permissions: " +
-            std::string(std::strerror(errno));
-    return 1;
-  }
   const std::string config_path = data + "/easytier.toml";
   if (!WriteSecret(config_path, RenderConfig(settings), error))
     return 1;
